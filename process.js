@@ -58,8 +58,9 @@ async function extractFromImage(client, imagePath) {
 	const base64 = imageData.toString("base64");
 
 	const response = await client.messages.create({
-		model: "claude-opus-4-6",
-		max_tokens: 256,
+		model: "claude-opus-4-7",
+		// У opus-5 мышление включено по умолчанию и его токены входят в max_tokens
+		max_tokens: 4096,
 		messages: [
 			{
 				role: "user",
@@ -87,8 +88,9 @@ Return only valid JSON, no explanation. Example: {"username": "BOLATATI", "strea
 			},
 		],
 	});
-
-	const text = response.content[0].text.trim();
+	// Первым блоком может идти thinking, поэтому ищем текстовый
+	const textBlock = response.content.find((block) => block.type === "text");
+	const text = textBlock?.text.trim() ?? "";
 
 	// Extract JSON from response (handle cases where model adds extra text)
 	const jsonMatch = text.match(/\{[\s\S]*\}/);
@@ -135,7 +137,8 @@ async function main() {
 
 	console.log(`Found ${files.length} image(s). Processing...`);
 
-	const client = new Anthropic({ apiKey });
+	// Явно адресуем официальный API: иначе SDK возьмёт ANTHROPIC_BASE_URL из окружения (прокси)
+	const client = new Anthropic({ apiKey, baseURL: "https://api.anthropic.com" });
 
 	const csvWriter = createObjectCsvWriter({
 		path: outputCsv,
